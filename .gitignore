@@ -54,6 +54,7 @@ contracts/broadcast/
 .claude/
 .cursor/
 .vscode/
+.superpowers/
 
 # data
 /data/
