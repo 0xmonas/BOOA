@@ -2,7 +2,7 @@
   "name": "booa",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "author": "0xmonas (https://x.com/0xmonas)",
   "scripts": {
     "dev": "next dev",

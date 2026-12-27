@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/0xmonas/BOOA/actions/workflows/ci.yml"><img src="https://github.com/0xmonas/BOOA/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://eips.ethereum.org/EIPS/eip-8004"><img src="https://img.shields.io/badge/ERC--8004-agents-50459b" alt="ERC-8004 agents"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5cab5e" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-5cab5e" alt="AGPL-3.0 license"></a>
 </p>
 
 BOOA was minted on Shape and is moving to Ethereum one to one, with the same token IDs. This repository is the app, the API, the agent skill and the MCP connector behind [booa.app](https://booa.app).
@@ -88,4 +88,11 @@ npm test
 
 ## License
 
-MIT. Copyright (c) 2026 [0xmonas](https://x.com/0xmonas). [`skills/booa-pet/`](skills/booa-pet) is Apache 2.0, because it builds on OpenAI's `hatch-pet` skill.
+Copyright (c) 2025-2026 [0xmonas](https://x.com/0xmonas).
+
+- **Code:** [AGPL-3.0](LICENSE). If you run a changed version as a website, share its source under the same license.
+- **BOOA artwork:** CC0.
+- **Name and logo:** all rights reserved. A fork needs its own.
+- **Agent skill** ([`public/skills/`](public/skills)): MIT. [`skills/booa-pet/`](skills/booa-pet) is Apache 2.0, because it builds on OpenAI's `hatch-pet` skill.
+
+The details are in [NOTICE.md](NOTICE.md).

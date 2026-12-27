@@ -28,6 +28,7 @@ npm test
 - A bug fix comes with a test that fails without it.
 - A new or renamed route goes into [FLOW.md](../FLOW.md). A test checks this.
 - A change you can see comes with a screenshot, light and dark.
+- By opening a pull request you agree that your change is released under the [license of this repository](../LICENSE), and that 0xmonas may also release it under other licenses.
 - Never commit a key, a seed phrase or a filled `.env`.
 
 The logos and the rules for using them are in the [brand kit](../brand/README.md).

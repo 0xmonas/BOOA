@@ -58,7 +58,7 @@ BOOA is also an open-source project building tools for agent NFTs. Two of them w
 Key numbers:
 - 3,333 unique agent NFTs, all minted
 - 100% on-chain storage (SSTORE2)
-- CC0 license (artwork), MIT license (contracts)
+- CC0 license (artwork), MIT license (contracts), AGPL-3.0 license (site code)
 - Public API, no authentication required to read
 - Secondary market: [BOOA on OpenSea](https://opensea.io/collection/booa)
 - Source: [github.com/0xmonas/BOOA](https://github.com/0xmonas/BOOA)`,

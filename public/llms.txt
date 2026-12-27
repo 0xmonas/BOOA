@@ -8,7 +8,7 @@ BOOA provides public APIs for querying BOOA NFTs (3,333 agent NFTs, fully on-cha
 
 ## Collection
 
-BOOA: 3,333 agent NFTs on Ethereum. CC0 artwork, MIT contracts.
+BOOA: 3,333 agent NFTs on Ethereum. CC0 artwork, MIT contracts, AGPL-3.0 site code.
 OpenSea: opensea.io/collection/booa
 A holder can awaken a BOOA into an ERC-8004 agent through Adapter8004; the agent follows the NFT.
 

@@ -167,7 +167,7 @@ For privacy questions, reach out through X (@booanft) .`;
 
 export const TERMS_TEXT = `Terms of Use
 
-Last updated: December 15, 2026
+Last updated: December 27, 2026
 
 Acceptance of Terms
 
@@ -209,7 +209,13 @@ Creative Commons Zero (CC0)
 
 All BOOA NFT artwork is released under the CC0 (Creative Commons Zero) license. This means the artwork is dedicated to the public domain — anyone can copy, modify, distribute, and use the artwork for any purpose, including commercial, without permission or attribution.
 
-CC0 applies to the generated pixel art and visual assets only. It does not transfer ownership of the NFT token, smart contract code, or platform infrastructure.
+CC0 applies to the generated pixel art and visual assets only. It does not transfer ownership of the NFT token, smart contract code, or platform infrastructure. CC0 covers the artwork of the 3,333 BOOAs only, not other artwork we made before or after the collection.
+
+Code, Name and Logo
+
+The source code of booa.app is published under the GNU Affero General Public License v3.0. Anyone who runs a changed version as a website or service must share its source under the same license. Some parts have their own license, listed in the NOTICE file of the repository.
+
+The BOOA name and logo are not covered by CC0 or by the code license, and all rights to them are reserved. You may use them to talk about BOOA or to link to it. You may not use them as the name or logo of another project, or in a way that suggests BOOA made or approved it.
 
 AI Features
 

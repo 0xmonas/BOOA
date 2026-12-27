@@ -61,6 +61,10 @@ Grounds: dark `#0a0a0a`, light `#efefef`. Typeface: [Departure Mono](https://dep
 - **BOOA**, always in capitals. One is "a BOOA", many are "BOOAs", a single one is "BOOA #1357".
 - BOOA is 3,333 fully onchain **agent NFTs**. Write "onchain" as one word.
 
+## Who may use it
+
+The name and the logo are not open source: all rights reserved, Copyright (c) 2026 0xmonas. Use them to talk about BOOA or to link to it. Do not use them as the name or logo of another project, or in a way that suggests BOOA made or approved it. The artwork of the BOOAs is separate: it is CC0.
+
 ## Make it again
 
 ```bash
