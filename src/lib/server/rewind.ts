@@ -3,8 +3,8 @@
 
 import { getRedis } from '@/lib/server/redis';
 import { artHistory } from '@/lib/server/art-history';
-import { readArt, readArtAt } from '@/lib/server/booa';
-import { buildRewind, decodePicture, encodePicture, readPicture, type Picture, type PictureJson, type RewindStep } from '@/lib/rewind';
+import { readArt, readArtAt, readSaved } from '@/lib/server/booa';
+import { buildRewind, decodePicture, encodePicture, parseSaved, readPicture, type Picture, type PictureJson, type RewindStep, type Saved } from '@/lib/rewind';
 
 const ANSWER_TTL = 600;
 /** Fresh builds a day, by the whole site and by one caller. Each one asks the explorer twice; past either the route answers 503 until tomorrow. */
@@ -27,6 +27,15 @@ async function kept(key: string, read: () => Promise<Picture>): Promise<Picture>
   const picture = await read();
   await redis.set(key, encodePicture(picture)).catch(() => null);
   return picture;
+}
+
+async function keptSaved(key: string, read: () => Promise<Saved>): Promise<Saved> {
+  const redis = getRedis();
+  const hit = parseSaved(await redis.get(key).catch(() => null));
+  if (hit) return hit;
+  const saved = await read();
+  await redis.set(key, saved).catch(() => null);
+  return saved;
 }
 
 export async function rewind(id: number, ip: string): Promise<RewindJson> {
@@ -58,7 +67,13 @@ export async function rewind(id: number, ip: string): Promise<RewindJson> {
     const out = await buildRewind(
       changes,
       original,
-      (block) => kept(`booa:v1:picture:${id}:${block}`, async () => readPicture((await readArtAt(id, block)).svg)),
+      async (block, painted) => {
+        const [picture, saved] = await Promise.all([
+          kept(`booa:v1:picture:${id}:${block}`, async () => readPicture((await readArtAt(id, block)).svg)),
+          keptSaved(`booa:v1:saved:${id}:${block}`, () => readSaved(id, block, painted)),
+        ]);
+        return { picture, saved };
+      },
       complete,
     );
     const answer: RewindJson = { complete: out.complete, steps: out.steps.map((s) => ({ ...s, picture: encodePicture(s.picture) })) };

@@ -40,7 +40,7 @@ export const TOOLS: ToolCard[] = [
     href: '/studio/my-booas',
     needs: 'a BOOA',
     who: 'A wallet that holds a BOOA on Ethereum. Changes are saved on chain once the BOOA is awake. AI paint asks for a sign-in: one free edit for each BOOA, then your own Gemini key.',
-    actions: ['booa_get', 'prepare_look', 'prepare_paint', 'prepare_clear', 'prepare_permission'],
+    actions: ['booa_get', 'booa_versions', 'prepare_look', 'prepare_paint', 'prepare_clear', 'prepare_restore', 'prepare_permission'],
     media: 'my-booas.svg',
     tag: 'NEW',
   },

@@ -164,6 +164,7 @@ Open booa.app/studio/my-booas, pick a BOOA, and configure:
 Rules:
 - Only awakened BOOAs can be configured (the token must be bound to its ERC-8004 agent). Awaken first at booa.app/studio/awaken.
 - Only the current holder can write. Settings are tied to the holder: when the BOOA changes hands they go back to the original until the new holder restores them (one click in My BOOAs) or sets their own.
+- Any earlier version can be restored: open it in My BOOAs, Rewind, press Restore this version, then review and save. It brings back the palette, tones, background, paint, vibe and traits as they were saved. The version you leave stays in Rewind, so you can go back to it too.
 - Restore original removes everything at once. Paint is saved separately from the other settings.
 - Gas only, no fee. Each save is one transaction.
 
@@ -383,9 +384,9 @@ POST https://www.booa.app/api/v1/actions/booa_access
 { "ok": true, "result": { "holder": "0xba76…a77e", "role": "holder" } }
 \`\`\`
 
-Open to everyone: collection, docs, skill, studio, booa_get, booa_files, booa_agent_records, booa_access, booa_canvas, agent_card, nft_agent, prepare_bind, prepare_awaken.
+Open to everyone: collection, docs, skill, studio, booa_get, booa_files, booa_agent_records, booa_access, booa_canvas, booa_versions, agent_card, nft_agent, prepare_bind, prepare_awaken.
 
-After sign-in: prepare_look, prepare_paint, prepare_clear, prepare_permission, my_activity, sign_out.
+After sign-in: prepare_look, prepare_paint, prepare_clear, prepare_restore, prepare_permission, my_activity, sign_out.
 
 Every call with its real answer: [actions.md](/skills/references/actions.md)
 
@@ -652,7 +653,7 @@ GET /api/v1/booas/{tokenId}/history
 GET /api/v1/booas/{tokenId}/rewind
 \`\`\`
 
-Every agent record the BOOA has and which is current; every paint and look change with who sent it; every picture it has had, oldest first.
+Every agent record the BOOA has and which is current; every paint and look change with who sent it; every version it has had, oldest first, with its picture and what was saved in it (palette, tones, background, paint, vibe, picks).
 
 # Any agent, in any collection
 

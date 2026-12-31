@@ -16,7 +16,10 @@ const artHistory = vi.fn(async () => {
   return { changes: [{ part: 'paint', action: 'set', block: 10, at: 10_000, tx: '0xa' }], complete: true };
 });
 vi.mock('@/lib/server/art-history', () => ({ artHistory }));
+const SAVED = { palette: 6, levels: 4, bg: '', paint: '0x001f', keep: 0, vibe: 'calm', personality: [2], boundaries: [], skills: [], domains: [] };
+const readSaved = vi.fn(async () => SAVED);
 vi.mock('@/lib/server/booa', () => ({
+  readSaved,
   readArt: async () => ({ svg: svg() }),
   readArtAt: async () => ({ svg: svg('<path stroke="#ffffff" d="M0 0h3"/>') }),
 }));
@@ -57,6 +60,7 @@ describe('building a Rewind', () => {
     vi.useFakeTimers();
     store.clear();
     artHistory.mockClear();
+    readSaved.mockClear();
     historyFails = false;
   });
   afterEach(() => { vi.useRealTimers(); });
@@ -67,6 +71,14 @@ describe('building a Rewind', () => {
     expect(await rewind()).toEqual(first);
     expect(artHistory).toHaveBeenCalledTimes(1);
     expect(store.get(BUILT)).toBe(1);
+  });
+
+  it('sends the settings of each version and reads them from the chain only once', async () => {
+    expect((await rewind()).steps[1].saved).toEqual(SAVED);
+    expect(readSaved).toHaveBeenCalledWith(7, 10, true);
+    store.delete(ANSWER);
+    expect((await rewind()).steps[1].saved).toEqual(SAVED);
+    expect(readSaved).toHaveBeenCalledTimes(1);
   });
 
   it('builds once when two ask for the same BOOA at the same moment', async () => {

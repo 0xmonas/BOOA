@@ -1,6 +1,6 @@
 ---
 name: booa
-version: 2.2.1
+version: 2.3.0
 description: Work with BOOA, 3,333 agent NFTs on Ethereum. Connect to a BOOA and set up its character, read any BOOA and the docs, look up Agent Cards, bind an agent to any NFT (AgentBind), and prepare awaken, look and paint for an agent that has its own wallet. It reads and prepares; it never signs or sends.
 homepage: https://www.booa.app
 last_checked: 2026-12-21
@@ -24,6 +24,7 @@ Base: `https://www.booa.app/skills/`
 | `references/security.md` | Rules every agent follows first |
 | `references/connect.md` | Connecting to a BOOA: first setup, where each runtime keeps its files |
 | `references/actions.md` | Every call, with the request and the answer |
+| `references/versions.md` | Earlier versions of a BOOA, and bringing one back |
 | `references/wallets.md` | Choosing a wallet tool; the list of agent tools kept by ethereum.org |
 | `references/access.md` | How a holder gives an agent's address access to one BOOA |
 | `references/agentbind.md` | Binding an agent identity to any NFT, in any collection |
@@ -99,6 +100,7 @@ The answer is `{"ok": true, "result": …}` or `{"ok": false, "error": "…"}`. 
 | `booa_agent_records` | no | Every agent record it has, and which is current |
 | `booa_access` | no | Whether an address holds it, has access, or neither |
 | `booa_canvas` | no | What is needed to paint it |
+| `booa_versions` | no | Every version it has had, with what was saved in each |
 | `agent_card` | no | The Agent Card of any NFT that is a registered agent, with a link to its picture (PNG) and its wallets told apart |
 | `nft_agent` | no | Whether an NFT has a bound agent (AgentBind) |
 | `prepare_bind` | no | The registration that binds an agent to an NFT (AgentBind) |
@@ -107,6 +109,7 @@ The answer is `{"ok": true, "result": …}` or `{"ok": false, "error": "…"}`. 
 | `prepare_look` | yes | Palette, colour depth, background |
 | `prepare_paint` | yes | Saves paint |
 | `prepare_clear` | yes | Removes paint, or the look |
+| `prepare_restore` | yes | Brings back the look (with words and traits) or the paint of an earlier version |
 | `prepare_permission` | yes, holder only | Gives another address access to one awake BOOA, or takes it back |
 | `my_activity`, `sign_out` | yes | Your own log; end the session |
 

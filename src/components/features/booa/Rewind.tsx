@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Share2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, RotateCcw, Share2, X } from 'lucide-react';
 import { canvasFont, loadImage } from '@/lib/banner-draw';
-import { decodePicture, shortDate, stepLabel, type RewindStep } from '@/lib/rewind';
+import { decodePicture, parseSaved, shortDate, stepLabel, type RewindStep, type Saved } from '@/lib/rewind';
 import { drawRewindCard, drawStepCard, pictureTile } from '@/lib/rewind-draw';
 
 const font = { fontFamily: 'var(--font-departure-mono)' };
@@ -17,28 +17,39 @@ const DARK_PILL =
   'border-neutral-700 text-neutral-200 hover:border-neutral-400 hover:text-white disabled:opacity-30 transition-colors';
 
 type Opened = number | 'all';
+/** For the holder: load an earlier version into the editor, or say why it cannot be loaded now. */
+type Restore = { whyNot: (saved: Saved) => string | null; load: (saved: Saved) => void };
+const isPicture = (s: RewindStep) => s.kind !== 'words';
+
+/** The part of a version its picture does not show. */
+function wordsLine(s: Saved): string {
+  const picks = ([['personality', s.personality], ['boundaries', s.boundaries], ['skills', s.skills], ['domains', s.domains]] as const)
+    .filter(([, list]) => list.length).map(([name, list]) => `${list.length} ${name}`);
+  return [s.vibe ? `Vibe: ${s.vibe}` : 'Vibe as minted', picks.length ? `Picks: ${picks.join(', ')}` : 'Traits as minted'].join(' · ');
+}
 
 function parseSteps(body: unknown): RewindStep[] {
   const raw = (body as { steps?: unknown })?.steps;
   if (!Array.isArray(raw)) return [];
   return raw.map((s) => ({
-    kind: s.kind === 'paint' || s.kind === 'look' ? s.kind : 'original',
+    kind: s.kind === 'paint' || s.kind === 'look' || s.kind === 'words' ? s.kind : 'original',
     action: s.action === 'set' || s.action === 'clear' || s.action === 'flag' || s.action === 'unflag' ? s.action : null,
     block: typeof s.block === 'number' ? s.block : null,
     at: typeof s.at === 'number' ? s.at : null,
     tx: typeof s.tx === 'string' ? s.tx : null,
     pixels: Number.isInteger(s.pixels) ? s.pixels : 0,
     picture: decodePicture(s.picture),
+    saved: parseSaved(s.saved),
   }));
 }
 
 /**
  * Every look one BOOA has had, from the original to now. On its own it shows nothing for a BOOA that
- * never changed; `framed`, inside a panel of its own, it says so, and says when it is reading or could not read.
+ * never changed; with `restore` it also lists the saves that changed only words or traits. `framed`, inside a panel of its own, it says so, and says when it is reading or could not read.
  */
-export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: boolean }) {
+export function Rewind({ tokenId, framed = false, restore }: { tokenId: number; framed?: boolean; restore?: Restore }) {
   const [state, setState] = useState<'reading' | 'ready' | 'failed'>('reading');
-  const [steps, setSteps] = useState<RewindStep[]>([]);
+  const [all, setAll] = useState<RewindStep[]>([]);
   const [complete, setComplete] = useState(true);
   const [showOriginal, setShowOriginal] = useState(true);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -50,14 +61,14 @@ export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: 
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    setSteps([]);
+    setAll([]);
     setOpened(null);
     setState('reading');
     const ctl = new AbortController();
     fetch(`/api/v1/booas/${tokenId}/rewind`, { signal: ctl.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((body) => {
-        setSteps(parseSteps(body));
+        setAll(parseSteps(body));
         setComplete(body.complete !== false);
         setState('ready');
       })
@@ -72,22 +83,27 @@ export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: 
     return () => { live = false; };
   }, []);
 
+  const pictures = useMemo(() => all.filter(isPicture), [all]);
+  const canRestore = !!restore;
+  const steps = canRestore ? all : pictures;
   const shown = useMemo(() => (showOriginal ? steps : steps.slice(1)), [showOriginal, steps]);
   const thumbs = useMemo(() => shown.map((s) => pictureTile(s.picture).toDataURL()), [shown]);
   const current = typeof opened === 'number' ? shown[opened] : null;
+  const saved = current?.saved ?? null;
+  const refusal = restore && saved ? restore.whyNot(saved) : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (opened === null || !canvas || !fontFamily) return;
     const shared = { id: tokenId, fontFamily, logo };
-    const earlier = (step: RewindStep) => { const at = steps.indexOf(step); return at > 0 ? steps[at - 1].picture : null; };
-    if (opened === 'all') return drawRewindCard(canvas, shown, shared, { whatChanged, before: earlier });
+    const earlier = (step: RewindStep) => { const at = pictures.indexOf(step); return at > 0 ? pictures[at - 1].picture : null; };
+    if (opened === 'all') return drawRewindCard(canvas, shown.filter(isPicture), shared, { whatChanged, before: earlier });
     const step = shown[opened];
     if (!step) return;
-    const at = steps.indexOf(step);
-    const before = at > 0 && (showOriginal || at > 1) ? steps[at - 1].picture : null;
+    const at = pictures.indexOf(step);
+    const before = at > 0 && (showOriginal || at > 1) ? pictures[at - 1].picture : null;
     drawStepCard(canvas, step, before, shared);
-  }, [opened, shown, steps, showOriginal, whatChanged, fontFamily, logo, tokenId]);
+  }, [opened, shown, pictures, showOriginal, whatChanged, fontFamily, logo, tokenId]);
 
   useEffect(() => {
     if (opened === null) return;
@@ -150,7 +166,7 @@ export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: 
   };
 
   const caption = opened === 'all'
-    ? `${shown.length} looks`
+    ? `${shown.filter(isPicture).length} looks`
     : current
       ? [stepLabel(current), shortDate(current.at), current.pixels ? `${current.pixels.toLocaleString('en-US')} pixels` : ''].filter(Boolean).join(' · ')
       : '';
@@ -158,7 +174,7 @@ export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={LABEL} style={font}>{framed ? `${shown.length} ${shown.length === 1 ? 'look' : 'looks'}` : `Rewind · ${shown.length} ${shown.length === 1 ? 'look' : 'looks'}`}</p>
+        <p className={LABEL} style={font}>{framed ? '' : 'Rewind · '}{shown.length} {canRestore ? 'version' : 'look'}{shown.length === 1 ? '' : 's'}</p>
         <span className="flex gap-1.5">
           <button type="button" className={PILL} style={font} aria-pressed={showOriginal} onClick={() => { setOpened(null); setShowOriginal((v) => !v); }}>
             Original: {showOriginal ? 'shown' : 'hidden'}
@@ -221,8 +237,15 @@ export function Rewind({ tokenId, framed = false }: { tokenId: number; framed?: 
               </button>
             )}
             <span className="px-1 text-[10px] uppercase tracking-wider text-neutral-400" role="status" aria-live="polite">{note || caption}</span>
+            {restore && saved && (
+              <button type="button" className={DARK_PILL} disabled={!!refusal} aria-describedby={refusal ? 'rewind-restore' : undefined} onClick={() => { setOpened(null); restore.load(saved); }}>
+                <RotateCcw className="w-3 h-3" /> <span className="star-new">Restore this version</span>
+              </button>
+            )}
             <button type="button" className={DARK_PILL} onClick={download}><Download className="w-3 h-3" /> Download</button>
             <button type="button" className={DARK_PILL} onClick={share}><Share2 className="w-3 h-3" /> Share</button>
+            {restore && saved && <p className="basis-full text-center text-[10px] leading-relaxed text-neutral-300 break-words">{wordsLine(saved)}</p>}
+            {refusal && <p id="rewind-restore" className="basis-full text-center text-[10px] text-neutral-400">{refusal}.</p>}
           </div>
         </div>
       )}

@@ -12,11 +12,11 @@ export function pictureTile(picture: Picture, keep?: Uint8Array): HTMLCanvasElem
   const ctx = tile.getContext('2d');
   if (!ctx) return tile;
   const image = ctx.createImageData(SIDE, SIDE);
-  const colours = picture.palette.map((hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]);
+  const colours = picture.palette.map((c) => (c === 'transparent' ? [0, 0, 0, 0] : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), 255]));
   for (let i = 0; i < picture.px.length; i++) {
-    let [r, g, b] = colours[picture.px[i]];
-    if (keep && !keep[i]) r = g = b = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * DIM);
-    image.data.set([r, g, b, 255], i * 4);
+    const [r, g, b, a] = colours[picture.px[i]];
+    const grey = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * DIM);
+    image.data.set(keep && !keep[i] ? [grey, grey, grey, a] : [r, g, b, a], i * 4);
   }
   ctx.putImageData(image, 0, 0);
   return tile;

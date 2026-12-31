@@ -26,6 +26,7 @@ import { PaintCanvas, type PaintAiResult } from '@/components/features/booa/Pain
 import { sfx } from '@/lib/sounds';
 import { downloadFormat } from '@/components/features/booa/TokenDetail';
 import { Rewind } from '@/components/features/booa/Rewind';
+import { whyNotRestore, type Saved } from '@/lib/rewind';
 import { AgentApps, BooaTools, type BooaTool } from '@/components/features/booa/BooaTools';
 import { LinkAgentWalletModal } from '@/components/features/booa/LinkAgentWalletModal';
 import { AgentAccess } from '@/components/features/booa/AgentAccess';
@@ -83,6 +84,26 @@ const fromIdx = (list: string[], idx: readonly number[]) => idx.map((i) => list[
 
 interface Form { palette: number; levels: number; bg: string; keep: number; vibe: string; personality: string[]; boundaries: string[]; skills: string[]; domains: string[] }
 
+type Words = { vibe: string; keep: number; personality: readonly number[]; boundaries: readonly number[]; skills: readonly number[]; domains: readonly number[] };
+
+type Picks = Pick<Form, 'personality' | 'boundaries' | 'skills' | 'domains'>;
+/** Keeping the mint's traits means something only for a list that has picks. */
+const present = (p: Picks) =>
+  (p.personality.length ? KEEP.personality : 0) | (p.boundaries.length ? KEEP.boundaries : 0) | (p.skills.length ? KEEP.skills : 0) | (p.domains.length ? KEEP.domains : 0);
+
+/** The editor filled from what is saved: a part that was left empty shows the one from the mint. */
+const formFrom = (o: Words & { palette: number; levels: number; bg: string }, mint: Form): Form => {
+  const picks = {
+    personality: o.personality.length ? fromIdx(PERSONALITY_LIST, o.personality) : mint.personality,
+    boundaries: o.boundaries.length ? fromIdx(BOUNDARY_LIST, o.boundaries) : mint.boundaries,
+    skills: o.skills.length ? fromIdx(SKILL_LIST, o.skills) : mint.skills,
+    domains: o.domains.length ? fromIdx(DOMAIN_LIST, o.domains) : mint.domains,
+  };
+  return { palette: o.palette, levels: o.levels || 16, bg: o.bg, keep: o.keep & present(picks), vibe: o.vibe || mint.vibe, ...picks };
+};
+
+const versionKey = (f: Form, paint: PaintEntry[]) => JSON.stringify([{ ...f, bg: f.bg.toLowerCase() }, encodePaint(paint)]);
+
 type Step = 'idle' | 'switching' | 'saving' | 'done' | 'error';
 
 interface ArtChange { part: 'paint' | 'look'; action: 'set' | 'clear' | 'flag' | 'unflag'; by: string | null; owner: string | null; pixels: number | null; tx: string; logIndex: number; at: number | null }
@@ -118,7 +139,7 @@ function ArtHistory({ tokenId, you }: { tokenId: string; you?: string }) {
   return (
     <div className="space-y-3 max-w-2xl">
       <p className="text-[11px] text-muted-foreground leading-relaxed" style={font}>
-        Every Paint and Look change saved onchain for this BOOA. A change shows only while the wallet that saved it holds the BOOA; after a transfer the new holder can restore it and save it as theirs.
+        Every Paint and Look change saved onchain for this BOOA. To restore an earlier version, open it in Rewind. Settings show only while the wallet that saved them holds the BOOA; after a transfer it is back to its original until the new holder saves a version.
       </p>
       {state === 'loading' ? (
         <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground" style={font}><Loader2 className="w-3 h-3 animate-spin" /> Reading onchain history</p>
@@ -197,6 +218,7 @@ export default function MyBooasPage() {
   const [zoom, setZoom] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
   const [liveKey, setLiveKey] = useState(0);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const [aiFree, setAiFree] = useState<boolean | null>(null);
   const [justAwoke, setJustAwoke] = useState<string | null>(null);
   const [reg, setReg] = useState<Registry | null | 'error'>(null);
@@ -251,8 +273,7 @@ export default function MyBooasPage() {
   });
   const onchainPalettes = paletteCount === undefined ? BOOA_PALETTES.length : Number(paletteCount);
 
-  const present = (personality.length ? KEEP.personality : 0) | (boundaries.length ? KEEP.boundaries : 0) | (skills.length ? KEEP.skills : 0) | (domains.length ? KEEP.domains : 0);
-  const form: Form = useMemo(() => ({ palette, levels, bg, keep: keep & present, vibe, personality, boundaries, skills, domains }), [palette, levels, bg, keep, present, vibe, personality, boundaries, skills, domains]);
+  const form: Form = useMemo(() => ({ palette, levels, bg, keep: keep & present({ personality, boundaries, skills, domains }), vibe, personality, boundaries, skills, domains }), [palette, levels, bg, keep, vibe, personality, boundaries, skills, domains]);
   const settingsDirty = !!baseline && JSON.stringify(form) !== JSON.stringify(baseline);
   const applyForm = (f: Form) => {
     setPalette(f.palette); setLevels(f.levels); setBg(f.bg); setKeep(f.keep); setVibe(f.vibe); setPersonality(f.personality);
@@ -354,7 +375,7 @@ export default function MyBooasPage() {
     const id = Number(selected.tokenId);
     let alive = true;
     setSvg(''); setAgent(null); setLive(null); setStep('idle'); setError(null); setTxHash(null);
-    setReviewOpen(false); setAck(false); setView('preview'); setLinkOpen(false);
+    setReviewOpen(false); setAck(false); setView('preview'); setLinkOpen(false); setLoaded(null);
     const storage = getV2StorageAddress(mainnet.id);
     const cached = bitmapsRef.current[selected.tokenId];
     Promise.all([
@@ -436,18 +457,7 @@ export default function MyBooasPage() {
     const mint = mintForm(agent);
     let f = mint;
     if (customized && cfg) {
-      const o = cfg[0];
-      f = {
-        palette: o.palette,
-        levels: o.levels === 0 ? 16 : o.levels,
-        bg: decodeBg(o.bg),
-        keep: o.keep,
-        vibe: o.vibe || mint.vibe,
-        personality: o.personality.length ? fromIdx(PERSONALITY_LIST, o.personality) : mint.personality,
-        boundaries: o.boundaries.length ? fromIdx(BOUNDARY_LIST, o.boundaries) : mint.boundaries,
-        skills: o.skills.length ? fromIdx(SKILL_LIST, o.skills) : mint.skills,
-        domains: o.domains.length ? fromIdx(DOMAIN_LIST, o.domains) : mint.domains,
-      };
+      f = formFrom({ ...cfg[0], bg: decodeBg(cfg[0].bg) }, mint);
     }
     applyForm(f); setBaseline(f); setInitFor(selected.tokenId);
   }, [selected, agent, cfg, cfgReady, customized, initFor, mintForm]);
@@ -552,17 +562,7 @@ export default function MyBooasPage() {
       const mint = mintForm(agent);
       setPrevious({
         by: rawCfg.setBy,
-        form: {
-          palette: o.palette,
-          levels: o.levels === 0 ? 16 : o.levels,
-          bg: decodeBg(o.bg),
-          keep: o.keep,
-          vibe: o.vibe && !flagged ? o.vibe : mint.vibe,
-          personality: o.personality.length ? fromIdx(PERSONALITY_LIST, o.personality) : mint.personality,
-          boundaries: o.boundaries.length ? fromIdx(BOUNDARY_LIST, o.boundaries) : mint.boundaries,
-          skills: o.skills.length ? fromIdx(SKILL_LIST, o.skills) : mint.skills,
-          domains: o.domains.length ? fromIdx(DOMAIN_LIST, o.domains) : mint.domains,
-        },
+        form: formFrom({ ...o, bg: decodeBg(o.bg), vibe: flagged ? '' : o.vibe }, mint),
       });
     }).catch(() => null);
     return () => { alive = false; };
@@ -644,6 +644,26 @@ export default function MyBooasPage() {
 
   const restoreOriginal = () => { sfx.playClick(); applyForm(mintForm(agent)); setPaintEntries([]); };
   const discard = () => { sfx.playClick(); if (baseline) applyForm(baseline); setPaintEntries(paintBaseline); };
+  const restore = {
+    whyNot: (saved: Saved) => {
+      if (busy) return 'A save is running';
+      if (!baseline || (paintAddress && onchainPaint === undefined)) return 'Still reading what it has now';
+      return whyNotRestore(versionKey(formFrom(saved, mintForm(agent)), decodePaint(saved.paint)), {
+        saved: versionKey(baseline, paintBaseline),
+        editing: versionKey(form, paintEntries),
+        loaded,
+      });
+    },
+    load: (saved: Saved) => {
+      const f = formFrom(saved, mintForm(agent));
+      const paint = decodePaint(saved.paint);
+      sfx.playClick();
+      reset();
+      applyForm(f); setPaintEntries(paint);
+      setLoaded(versionKey(f, paint));
+      setSection('configure'); setTab('look'); setView('preview');
+    },
+  };
   const reset = () => { setStep('idle'); setError(null); setTxHash(null); setNote(''); };
 
   const agentCount = boois.filter((b) => agentByToken[b.tokenId]).length;
@@ -1185,9 +1205,9 @@ export default function MyBooasPage() {
                           <div className={`${CARD} p-5 space-y-4`}>
                             <div className="space-y-1">
                               <p className="text-sm text-foreground" style={font}>Rewind</p>
-                              <p className="text-[11px] text-muted-foreground" style={font}>Every look {displayName} has had, from the original to now. Open one to save or share its card.</p>
+                              <p className="text-[11px] text-muted-foreground" style={font}>Every version of {displayName}, from the original to now. Open one to share its card, or to restore it with its look, paint, words and traits. The version it has now stays in this list. A new save can take about ten minutes to appear.</p>
                             </div>
-                            <Rewind key={`rewind:${selected.tokenId}:${liveKey}`} tokenId={Number(selected.tokenId)} framed />
+                            <Rewind key={`rewind:${selected.tokenId}:${liveKey}`} tokenId={Number(selected.tokenId)} framed restore={restore} />
                           </div>
                         )}
 

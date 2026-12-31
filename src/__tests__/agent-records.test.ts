@@ -178,9 +178,11 @@ describe('agent records of a BOOA', () => {
     readContract.mockClear();
     expect((await list()).records).toEqual(first.records);
     expect(readContract).not.toHaveBeenCalled();
+    store.set('booa:v1:rewind:5', { complete: true, steps: [] });
     const { purgeBooa } = await import('@/lib/server/booa');
     await purgeBooa(5);
     expect(store.has('booa:v1:agents:5')).toBe(false);
+    expect(store.has('booa:v1:rewind:5')).toBe(false);
     await list();
     expect(readContract).toHaveBeenCalled();
   });

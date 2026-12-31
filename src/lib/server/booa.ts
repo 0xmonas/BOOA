@@ -3,6 +3,9 @@ import { mainnet } from 'viem/chains';
 import { getRedis } from '@/lib/server/redis';
 import { findAwakening } from '@/lib/server/awakened';
 import { BOOA_ETH_ADDRESS } from '@/lib/contracts/booa-eth';
+import { BOOA_CONFIG_ABI, decodeBg, getBooaConfigAddress } from '@/lib/contracts/booa-config';
+import { BOOA_PAINT_ABI, getBooaPaintAddress } from '@/lib/contracts/booa-paint';
+import { ORIGINAL, type Saved } from '@/lib/rewind';
 import { getAdapterAddress, BOOA_ADAPTER_ABI } from '@/lib/contracts/booa-adapter';
 
 export const BOOA_SUPPLY = 3333;
@@ -85,6 +88,28 @@ export async function readArtAt(id: number, block: number) {
   return decode(uri);
 }
 
+/** What was saved on a BOOA at one block, or now without one. `painted` false: no paint yet, so none is asked for. */
+export async function readSaved(id: number, block?: number, painted = true): Promise<Saved> {
+  const config = getBooaConfigAddress();
+  const paint = getBooaPaintAddress();
+  if (!config || (painted && !paint)) throw new Error('saved: contracts not configured');
+  const at = { args: [BigInt(id)], ...(block === undefined ? {} : { blockNumber: BigInt(block) }) } as const;
+  const [[o, set], [strokes, on]] = await Promise.all([
+    client.readContract({ address: config, abi: BOOA_CONFIG_ABI, functionName: 'getConfig', ...at }),
+    painted && paint
+      ? client.readContract({ address: paint, abi: BOOA_PAINT_ABI, functionName: 'getPaint', ...at })
+      : (['0x', false] as const),
+  ]);
+  return {
+    ...ORIGINAL,
+    ...(set ? {
+      palette: o.palette, levels: o.levels || 16, bg: decodeBg(o.bg), keep: o.keep, vibe: o.vibe,
+      personality: [...o.personality], boundaries: [...o.boundaries], skills: [...o.skills], domains: [...o.domains],
+    } : {}),
+    paint: on ? strokes : '0x',
+  };
+}
+
 export async function getBooaMint(id: number): Promise<BooaMint> {
   return cached(`booa:v1:mint:${id}`, null, async () => {
     const { name, attributes } = await readArt(id, 'original');
@@ -125,5 +150,5 @@ export async function getBooaAgent(id: number): Promise<BooaAgentLink | null> {
 }
 
 export async function purgeBooa(id: number): Promise<void> {
-  await getRedis().del(`booa:v1:current:${id}`, `booa:v1:agent:${id}`, `booa:v1:agents:${id}`).catch(() => null);
+  await getRedis().del(`booa:v1:current:${id}`, `booa:v1:agent:${id}`, `booa:v1:agents:${id}`, `booa:v1:rewind:${id}`).catch(() => null);
 }

@@ -290,12 +290,18 @@
      Etherscan (ETHERSCAN_API_KEY; Alchemy free tier caps eth_getLogs at
      10 blocks)
  GET /api/v1/booas/{id}/rewind
-     Rewind: every picture the BOOA has had, oldest first, as 64x64
-     pixels. The original, then the picture at the block of each change
+     Rewind: every version of the BOOA, oldest first, its picture as
+     64x64 pixels. The original, then the picture at the block of each change
      that altered it (tokenURI read at that block, so it needs a node
      with old state: Alchemy). Each past picture is read once and kept;
      the answer is kept 10 minutes. Nothing from before a moderation
-     flag is read or shown. 15,000 fresh builds a day site-wide, then
+     flag is read or shown. Each step carries what was saved then
+     (palette, tones, background, paint, vibe, picks; getConfig and
+     getPaint at the same block, kept for good). A save that changed only
+     words or traits is a step of kind `words`, shown in My BOOAs only.
+     There the holder can load a step into Configure (Restore this
+     version) and save it; agents use booa_versions and prepare_restore.
+     At most the newest 60 changes. 15,000 fresh builds a day site-wide, then
      503. Shown in the BOOA's detail panel (gallery and My BOOAs).
  GET /api/v1/booas/{id}/agents
      every agent record of a BOOA: all agents bound to it through the
@@ -403,7 +409,7 @@
    GET   /api/v1/booas/{id}                     identity, owner, agent link
    GET   /api/v1/booas/{id}/{file}              files + image.svg
    GET   /api/v1/booas/{id}/history             Paint and Look changes, who sent them
-   GET   /api/v1/booas/{id}/rewind              Rewind: every picture the BOOA has had, oldest first
+   GET   /api/v1/booas/{id}/rewind              Rewind: every version of the BOOA, oldest first
    GET   /api/v1/booas/{id}/agents              every agent record of a BOOA, by network
    GET   /api/booa-image/{tokenId}              live SVG, URL inside 8004 records
    GET   /api/agent-files/{chainId}/{tokenId}/… older file path
@@ -425,7 +431,7 @@
 
  For agents (one list of actions, two ways in; they read and prepare unsigned transactions, never sign or send)
    GET   /api/v1/actions                          every action with the JSON it takes
-   POST  /api/v1/actions/{name}                   run one action: read a BOOA, docs, Agent Cards, AgentBind; prepare awaken, access, look, paint
+   POST  /api/v1/actions/{name}                   run one action: read a BOOA, docs, Agent Cards, AgentBind; prepare awaken, access, look, paint, restore
    POST  /api/siwa/nonce                          Sign In With Agent, first half: nonce and message for the agent of an awake BOOA
    POST  /api/siwa/verify                         second half: signature in, thirty-minute receipt out (signer must control the agent)
    POST  /api/mcp                                 the same actions as tools of a remote MCP server, for chat apps

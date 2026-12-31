@@ -317,6 +317,10 @@ POST /api/v1/actions/prepare_clear      {"session": "…", "id": 398, "part": "p
 
 `part` is `paint` or `look`. Clearing the look also removes the words and traits saved with it.
 
+### booa_versions, prepare_restore
+
+Earlier versions, and bringing one back: see `versions.md`.
+
 ### prepare_permission
 
 Only for a wallet that holds the BOOA and is signed in, so the BOOA must be awake. For a BOOA that is not awake the holder gives access in My BOOAs.

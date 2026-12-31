@@ -40,7 +40,7 @@ function walletFacts(holder: string | null, w: CardWallets) {
 const SITE = `https://${CONNECTOR_HOST}`;
 
 // The skill as it is published under public/skills: the skill itself, then its guides in reading order
-const SKILL_FILES = ['booa', 'security', 'connect', 'actions', 'wallets', 'access', 'agentbind', 'coinbase-wallet', 'bankr', 'ows', 'walletconnect', 'opensea', 'token-accounts'];
+const SKILL_FILES = ['booa', 'security', 'connect', 'actions', 'versions', 'wallets', 'access', 'agentbind', 'coinbase-wallet', 'bankr', 'ows', 'walletconnect', 'opensea', 'token-accounts'];
 const skillPath = (file: string) => (file === 'booa' ? 'SKILL.md' : `references/${file}.md`);
 const skillTexts = new Map<string, Promise<string>>();
 /** One published skill file. The files only change with a deploy, so each is read once. */

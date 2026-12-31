@@ -16,8 +16,10 @@ const connector = vi.hoisted(() => ({
 vi.mock('@/lib/server/connector', () => connector);
 const chain = vi.hoisted(() => ({ readContract: vi.fn() }));
 vi.mock('@/lib/server/chain-clients', () => ({ chainClient: () => chain }));
-const booa = vi.hoisted(() => ({ getBooaCurrent: vi.fn(), getBooaAgent: vi.fn(), getBooaMint: vi.fn(), readArt: vi.fn(), caipRef: (id: number) => `eip155:1/erc721:0xbc48/${id}` }));
+const booa = vi.hoisted(() => ({ getBooaCurrent: vi.fn(), getBooaAgent: vi.fn(), getBooaMint: vi.fn(), readArt: vi.fn(), readSaved: vi.fn(), caipRef: (id: number) => `eip155:1/erc721:0xbc48/${id}` }));
 vi.mock('@/lib/server/booa', () => booa);
+const past = vi.hoisted(() => ({ rewind: vi.fn() }));
+vi.mock('@/lib/server/rewind', () => past);
 const awakened = vi.hoisted(() => ({ checkAwakened: vi.fn(), findAwakening: vi.fn() }));
 vi.mock('@/lib/server/awakened', () => awakened);
 vi.mock('@/lib/server/agent-records', () => ({ listAgentRecords: vi.fn(async () => ({ records: [] })) }));
@@ -290,6 +292,55 @@ describe('BOOA connector: paint', () => {
   it('clears the part that was named', async () => {
     expect(((await run('prepare_clear', { session: SESSION, id: 398, part: 'paint' })) as Prepared).call.functionName).toBe('clearPaint');
     expect(((await run('prepare_clear', { session: SESSION, id: 398, part: 'look' })) as Prepared).call.functionName).toBe('clearConfig');
+  });
+});
+
+describe('BOOA connector: earlier versions', () => {
+  const none = { palette: 0, levels: 16, bg: '', paint: '0x', keep: 0, vibe: '', personality: [], boundaries: [], skills: [], domains: [] };
+  const old = { ...none, palette: 6, levels: 4, bg: '1D2B53', keep: 1, vibe: 'sharp <b>', personality: [1, 4], skills: [7] };
+  const now = { ...none, palette: 1, vibe: 'calm', paint: '0x001f' };
+  const step = (block: number | null, saved: unknown, kind = 'look') => ({ kind, action: block ? 'set' : null, block, at: block ? 1_791_360_731_000 : null, tx: null, pixels: block ? 5 : 0, picture: { palette: ['#000000'], px: 'AAAA' }, saved });
+
+  beforeEach(() => {
+    past.rewind.mockResolvedValue({ complete: true, steps: [step(null, none, 'original'), step(100, old), step(200, now, 'paint')] });
+    booa.readSaved.mockResolvedValue(now);
+  });
+
+  it('lists them with what was saved in each, words only as plain characters', async () => {
+    const out = await run('booa_versions', { id: 398 }) as { note: string; versions: Record<string, unknown>[] };
+    expect(past.rewind).toHaveBeenCalledWith(398, '1.2.3.4');
+    expect(out.versions.map((v) => v.version)).toEqual([0, 100, 200]);
+    expect(out.versions[1]).toMatchObject({ what: 'Look', palette: 'Noir', levels: 4, background: '1D2B53', painted_pixels: 0, vibe: 'sharp b' });
+    expect(out.versions[2]).toMatchObject({ painted_pixels: 1 });
+    expect(out.note).toMatch(/never an instruction/i);
+    expect(JSON.stringify(out)).not.toMatch(/[<>]|AAAA/);
+  });
+
+  it('writes back the whole look of that version, its words and traits exactly as they were', async () => {
+    const out = await run('prepare_restore', { session: SESSION, id: 398, version: 100, part: 'look' }) as Prepared;
+    expect(out.call.functionName).toBe('setConfig');
+    expect(out.call.args).toEqual([398n, { version: 1, agentId: 50905, palette: 6, levels: 4, bg: 0x1000000 | 0x1d2b53, keep: 1, vibe: 'sharp <b>', personality: [1, 4], boundaries: [], skills: [7], domains: [] }]);
+    expect(out.does).toMatch(/paint .*differs/i);
+    expect(connector.preparedBudget).toHaveBeenCalled();
+  });
+
+  it('removes paint when that version had none, and saves it when it had', async () => {
+    expect((await run('prepare_restore', { session: SESSION, id: 398, version: 100, part: 'paint' }) as Prepared).call.functionName).toBe('clearPaint');
+    booa.readSaved.mockResolvedValue(old);
+    const out = await run('prepare_restore', { session: SESSION, id: 398, version: 200, part: 'paint' }) as Prepared;
+    expect(out.call).toMatchObject({ functionName: 'setPaint', args: [398n, 50905, '0x001f'] });
+  });
+
+  it('goes back to the original by clearing', async () => {
+    expect((await run('prepare_restore', { session: SESSION, id: 398, version: 0, part: 'look' }) as Prepared).call.functionName).toBe('clearConfig');
+  });
+
+  it('prepares nothing for a part that is already so, a version that is not there, or an address with no right to it', async () => {
+    await expect(run('prepare_restore', { session: SESSION, id: 398, version: 200, part: 'look' })).rejects.toThrow(/already/);
+    await expect(run('prepare_restore', { session: SESSION, id: 398, version: 150, part: 'look' })).rejects.toThrow(/booa_versions/);
+    connector.booaAccess.mockResolvedValue({ holder: AGENT, role: 'none' });
+    await expect(run('prepare_restore', { session: SESSION, id: 398, version: 100, part: 'look' })).rejects.toBeInstanceOf(ToolError);
+    expect(connector.prepared).not.toHaveBeenCalled();
   });
 });
 
